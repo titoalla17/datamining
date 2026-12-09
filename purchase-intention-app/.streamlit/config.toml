@@ -1,19 +1,22 @@
 [theme]
 base = "light"
-primaryColor = "#1f5f8b"
-backgroundColor = "#f5f6f8"
-secondaryBackgroundColor = "#eef0f3"
-textColor = "#101828"
-font = "sans serif"
-baseRadius = "medium"
-borderColor = "#e4e7ec"
+primaryColor = "#20563F"
+backgroundColor = "#FAF8F3"
+secondaryBackgroundColor = "#F1EEE6"
+textColor = "#202820"
+linkColor = "#20563F"
+font = "system-ui, sans-serif"
+headingFontSizes = ["2.75rem", "1.5rem", "1.125rem"]
+baseRadius = "small"
+buttonRadius = "small"
+borderColor = "#7C8278"
+dataframeBorderColor = "#D7D4C9"
 showWidgetBorder = true
+showSidebarBorder = true
 
 [theme.sidebar]
-backgroundColor = "#101828"
-textColor = "#e4e7ec"
-secondaryBackgroundColor = "#1d2939"
-borderColor = "#344054"
+backgroundColor = "#F1EEE6"
+secondaryBackgroundColor = "#FAF8F3"
 
 [server]
 runOnSave = true

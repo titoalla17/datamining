@@ -1,0 +1,88 @@
+/* Keyed containers use Streamlit's documented st-key- class. */
+.st-key-page-intro {
+    border-bottom: 1px solid #d7d4c9;
+    padding-bottom: 1rem;
+    margin-bottom: 0.5rem;
+}
+.st-key-page-intro p {
+    max-width: 65ch;
+    color: #505c51;
+}
+.st-key-studio-brand p {
+    font: 600 1.5rem Georgia, serif;
+    color: #20563f;
+}
+.st-key-decision {
+    background: #f1eee6;
+    border-block: 1px solid #d7d4c9;
+    padding: 1rem;
+}
+.st-key-decision [data-testid="stMetricValue"] {
+    color: #20563f;
+    font-variant-numeric: tabular-nums;
+}
+.st-key-page-title h1 {
+    font-family: Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    line-height: 1.1;
+    padding-block: 0 0.125rem;
+}
+:where(main, aside, header, section) :is(a[href], button, summary, select, label[for],
+    label:has(input:is([type="checkbox"], [type="radio"])), [role="button"], [role="tab"], [role="switch"]):not(:disabled):not([aria-disabled="true"]) {
+    cursor: pointer;
+}
+:where(main, aside, header, section) :is(button, input, select):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+}
+:where(main, aside, header, section) :is(a, button, summary, input, select, [tabindex]):focus-visible {
+    outline: 2px solid #20563f;
+    outline-offset: 2px;
+}
+.st-key-task-actions a,
+main button:not(:disabled), main [role="combobox"], [aria-label="Sidebar"] nav a {
+    min-height: 44px;
+}
+main summary {
+    min-block-size: 44px !important;
+}
+button[aria-controls="stSidebar"] {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+}
+.st-key-primary-task a,
+.st-key-secondary-task a {
+    border: 1px solid #20563f;
+    justify-content: center;
+    font-weight: 600;
+}
+.st-key-primary-task a {
+    background: #20563f;
+    color: #fff;
+}
+.st-key-primary-task a:hover {
+    background: #194531;
+    text-decoration: underline;
+}
+.st-key-primary-task a p { color: #fff; }
+.st-key-secondary-task a:hover {
+    background: #f1eee6;
+    text-decoration: underline;
+}
+@media (max-width: 640px) {
+    .st-key-page-title h1 { letter-spacing: -0.025em; }
+    main label:has(input:is([type="radio"], [type="checkbox"])) {
+        min-height: 44px;
+        align-items: center;
+    }
+    main input:is([type="text"], [type="number"]) { min-block-size: 44px; }
+    main button:not(:disabled), header button { min-inline-size: 44px; }
+    .st-key-decision { padding: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :where(main, aside, header) * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

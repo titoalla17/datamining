@@ -1,0 +1,25 @@
+[theme]
+base = "light"
+primaryColor = "#20563F"
+backgroundColor = "#FAF8F3"
+secondaryBackgroundColor = "#F1EEE6"
+textColor = "#202820"
+linkColor = "#20563F"
+font = "system-ui, sans-serif"
+headingFontSizes = ["2.75rem", "1.5rem", "1.125rem"]
+baseRadius = "small"
+buttonRadius = "small"
+borderColor = "#7C8278"
+dataframeBorderColor = "#D7D4C9"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#F1EEE6"
+secondaryBackgroundColor = "#FAF8F3"
+
+[server]
+runOnSave = true
+
+[browser]
+gatherUsageStats = false

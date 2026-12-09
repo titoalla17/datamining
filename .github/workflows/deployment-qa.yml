@@ -1,0 +1,36 @@
+name: Deployment QA
+on:
+  pull_request:
+  push:
+    branches: [master, 'feat/della-deployment-qa']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUNBUFFERED: '1'
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            purchase-intention-app/requirements.txt
+            purchase-intention-app/requirements-dev.txt
+      - run: python -m pip install -r purchase-intention-app/requirements-dev.txt
+      - run: python -m pip check
+      - run: python purchase-intention-app/scripts/preflight.py
+      - run: python -m pytest purchase-intention-app/tests -v --junitxml=qa-results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deployment-qa-results
+          path: qa-results.xml
+          if-no-files-found: ignore
