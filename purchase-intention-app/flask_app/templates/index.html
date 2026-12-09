@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prediksi Sesi | Asisten Marketing E-Commerce</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><div class="wrap"><b>Asisten Marketing E-Commerce</b><span>Flask &middot; Random Forest + K-Means &middot; Kelompok 3</span></div></header>
+
+<main>
+  <p class="kicker">Prediksi + persona + aksi</p>
+  <h1>Analisis satu sesi pengunjung</h1>
+  <p class="lede">Isi aktivitas sesi, lalu kirim. Server mengembalikan peluang membeli (Random Forest), persona
+    (K-Means), aksi yang disarankan, dan fitur yang paling memengaruhi prediksi.</p>
+
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  <div class="examples">Isi dari contoh sesi nyata:
+    {% for name in examples %}<a href="{{ url_for('home', contoh=name) }}">{{ name }}</a>{% endfor %}
+  </div>
+
+  <form action="{{ url_for('predict') }}" method="POST">
+    <div class="box">
+      <h2>Halaman yang dibuka</h2>
+      <div class="grid">
+        <div><label for="ProductRelated">Halaman produk</label><input id="ProductRelated" name="ProductRelated" type="number" min="0" step="1" value="{{ v.ProductRelated }}" required></div>
+        <div><label for="ProductRelated_Duration">Durasi produk <small>(detik)</small></label><input id="ProductRelated_Duration" name="ProductRelated_Duration" type="number" min="0" step="any" value="{{ v.ProductRelated_Duration }}" required></div>
+        <div><label for="Administrative">Halaman akun</label><input id="Administrative" name="Administrative" type="number" min="0" step="1" value="{{ v.Administrative }}" required></div>
+        <div><label for="Administrative_Duration">Durasi akun <small>(detik)</small></label><input id="Administrative_Duration" name="Administrative_Duration" type="number" min="0" step="any" value="{{ v.Administrative_Duration }}" required></div>
+        <div><label for="Informational">Halaman informasi</label><input id="Informational" name="Informational" type="number" min="0" step="1" value="{{ v.Informational }}" required></div>
+        <div><label for="Informational_Duration">Durasi informasi <small>(detik)</small></label><input id="Informational_Duration" name="Informational_Duration" type="number" min="0" step="any" value="{{ v.Informational_Duration }}" required></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Metrik Google Analytics</h2>
+      <div class="grid">
+        <div><label for="PageValues">Page value <small>(fitur paling berpengaruh)</small></label><input id="PageValues" name="PageValues" type="number" min="0" step="any" value="{{ v.PageValues }}" required></div>
+        <div><label for="ExitRates">Exit rate <small>(0 – 0,2)</small></label><input id="ExitRates" name="ExitRates" type="number" min="0" max="0.2" step="any" value="{{ v.ExitRates }}" required></div>
+        <div><label for="BounceRates">Bounce rate <small>(0 – 0,2)</small></label><input id="BounceRates" name="BounceRates" type="number" min="0" max="0.2" step="any" value="{{ v.BounceRates }}" required></div>
+        <div><label for="SpecialDay">Kedekatan hari spesial</label>
+          <select id="SpecialDay" name="SpecialDay">
+            {% for x in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0] %}<option value="{{ x }}" {% if (v.SpecialDay|float) == x %}selected{% endif %}>{{ x }}</option>{% endfor %}
+          </select></div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Konteks kunjungan</h2>
+      <div class="grid">
+        <div><label for="Month">Bulan</label><select id="Month" name="Month">
+          {% for x in options.Month %}<option {% if v.Month|string == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+        <div><label for="VisitorType">Tipe pengunjung</label><select id="VisitorType" name="VisitorType">
+          {% for x, t in [('Returning_Visitor', 'Lama'), ('New_Visitor', 'Baru'), ('Other', 'Lainnya')] %}<option value="{{ x }}" {% if v.VisitorType|string == x %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+        <div><label for="Weekend">Akhir pekan</label><select id="Weekend" name="Weekend">
+          {% for x, t in [('False', 'Tidak'), ('True', 'Ya')] %}<option value="{{ x }}" {% if v.Weekend|string == x %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+        <div><label for="TrafficType">Kode sumber trafik</label><select id="TrafficType" name="TrafficType">
+          {% for x in options.TrafficType %}<option {% if v.TrafficType|string == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+      </div>
+      <details><summary>Kode teknis lain (OS, browser, region)</summary>
+        <div class="grid" style="margin-top:10px">
+          {% for f, t in [('OperatingSystems', 'Kode OS'), ('Browser', 'Kode browser'), ('Region', 'Kode region')] %}
+          <div><label for="{{ f }}">{{ t }}</label><select id="{{ f }}" name="{{ f }}">
+            {% for x in options[f] %}<option {% if v[f]|string == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+          {% endfor %}
+        </div>
+      </details>
+    </div>
+
+    <button type="submit" class="btn">Analisis sesi</button>
+  </form>
+
+  <div class="box" style="margin-top:28px">
+    <h2>Pakai lewat API</h2>
+    <p style="margin-top:0;font-size:.9rem;color:#475467">Aplikasi lain (misalnya backend toko online) bisa memanggil model
+      tanpa membuka halaman ini. Fitur yang tidak dikirim memakai nilai contoh default.</p>
+<pre><code>POST /api/predict
+Content-Type: application/json
+
+{"PageValues": 12.5, "ProductRelated": 30, "ExitRates": 0.02, "Month": "Nov"}</code></pre>
+    <p style="margin:0;font-size:.88rem;color:#475467"><code>GET /api/personas</code> mengembalikan daftar persona, dan
+      <code>GET /api/health</code> mengecek status server.</p>
+  </div>
+</main>
+<footer>Dataset: Online Shoppers Purchasing Intention (UCI). Model dilatih oleh <code>train_model.py</code>.</footer>
+</body>
+</html>

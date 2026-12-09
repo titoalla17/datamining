@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 320px; margin: 0; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1d2433; background: #f6f5f1; }
+    header { background: #1d2433; color: #fff; padding: 12px 14px; }
+    header b { display: block; font-size: 14px; }
+    header small { color: #c9cfdb; }
+    main { padding: 10px 12px 12px; }
+    .card { background: #fff; border: 1px solid #e4e2dc; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .p { font-size: 20px; font-weight: 700; }
+    .good { color: #1b7f4b; } .bad { color: #b4452f; } .muted { color: #667085; font-size: 12px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    button { border: 0; border-radius: 7px; padding: 7px 10px; font-weight: 600; cursor: pointer; font-size: 12px; }
+    .primary { background: #1f5f8b; color: #fff; } .ghost { background: #e6f0f7; color: #1f5f8b; }
+    input[type=text] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #e4e2dc; border-radius: 6px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    label { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header><b>Purchase Intention Live Tracker</b><small>Kelompok 3 · Random Forest</small></header>
+  <main>
+    <div class="card"><span class="dot" id="srv-dot"></span><span id="srv-text">Memeriksa server...</span></div>
+    <div id="sessions"></div>
+    <div class="actions" style="margin:0 0 10px">
+      <button class="primary" id="open">Buka dashboard live</button>
+      <button class="ghost" id="reset" title="Lupakan riwayat kunjungan: sesi berikutnya dianggap New_Visitor">Reset pengunjung baru</button>
+    </div>
+    <div class="card">
+      <b>Pengaturan</b>
+      <div class="muted" style="margin:4px 0">Alamat server Flask</div>
+      <input type="text" id="server">
+      <label><input type="checkbox" id="overlay"> Tampilkan kotak prediksi di halaman</label>
+      <div class="actions"><button class="ghost" id="save">Simpan</button></div>
+    </div>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

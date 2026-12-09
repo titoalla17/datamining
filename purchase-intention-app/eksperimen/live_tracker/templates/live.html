@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deteksi Live E-Commerce | Kelompok 3</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav class="nav"><a href="{{ url_for('home') }}">Prediksi manual</a><a href="{{ url_for('live') }}" class="on">Deteksi live Shopee/Tokopedia</a></nav>
+    <h1>Deteksi Live dari Shopee &amp; Tokopedia</h1>
+    <p>Sesi penjelajahan nyata direkam ekstensi browser, diubah menjadi 17 fitur dataset, lalu diprediksi model Random Forest (threshold {{ threshold }}).</p>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Cara pakai singkat</h2>
+    <ol class="steps">
+      <li>Pasang ekstensi: buka <code>chrome://extensions</code> (atau <code>edge://extensions</code>), aktifkan <b>Developer mode</b>, klik <b>Load unpacked</b>, pilih folder <code>browser_extension</code>.</li>
+      <li>Buka <a href="https://shopee.co.id" target="_blank" rel="noopener">shopee.co.id</a> atau <a href="https://www.tokopedia.com" target="_blank" rel="noopener">tokopedia.com</a> lalu belanja seperti biasa: cari, buka produk, klik keranjang, dan seterusnya.</li>
+      <li>Kotak kecil di pojok kiri bawah halaman dan halaman ini menampilkan probabilitas membeli yang diperbarui otomatis.</li>
+    </ol>
+    <div class="stats" id="summary">
+      <div class="stat"><div class="v" id="s-active">-</div><div class="k">Sesi aktif</div></div>
+      <div class="stat"><div class="v" id="s-total">-</div><div class="k">Sesi terekam</div></div>
+      <div class="stat"><div class="v" id="s-labelled">-</div><div class="k">Sesi selesai (berlabel)</div></div>
+      <div class="stat"><div class="v" id="s-buyers">-</div><div class="k">Di antaranya bertransaksi</div></div>
+    </div>
+  </div>
+
+  <div class="live-grid">
+    <div class="card">
+      <h2>Sesi terbaru</h2>
+      <p class="hint">Diperbarui tiap 3 detik. Klik sesi untuk melihat detail.</p>
+      <div id="sessions"><p class="hint">Belum ada sesi. Buka Shopee/Tokopedia dengan ekstensi terpasang, atau coba simulasi di bawah.</p></div>
+    </div>
+    <div id="detail">
+      <div class="card"><p class="hint" style="margin:0">Pilih sesi di sebelah kiri atau jalankan simulasi.</p></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Simulasi tanpa ekstensi</h2>
+    <p class="hint">Tempel URL Shopee/Tokopedia yang dibuka berurutan, satu per baris. Boleh ditambah lama di halaman (detik)
+      dan kata <code>keranjang</code> bila menekan tombol "Masukkan Keranjang"/"Beli Sekarang" di halaman itu. Simulasi tidak disimpan.</p>
+    <textarea id="urls" rows="7">https://shopee.co.id/ 15
+https://shopee.co.id/search?keyword=sepatu%20lari 40
+https://shopee.co.id/Sepatu-Lari-Pria-i.12345678.1111111 90
+https://shopee.co.id/Sepatu-Lari-Pria-Ringan-i.12345678.2222222 120 keranjang
+https://shopee.co.id/cart 35</textarea>
+    <div class="actions" style="margin-top:12px">
+      <label class="check"><input type="checkbox" id="returning"> Returning visitor</label>
+      <select id="referrer" style="width:auto">
+        <option value="">Sumber: langsung</option>
+        <option value="https://www.google.com/">Sumber: Google</option>
+        <option value="https://www.instagram.com/">Sumber: media sosial</option>
+      </select>
+      <button class="btn-primary" id="btn-sim">Prediksi simulasi</button>
+      <button class="btn-ghost" data-ex="browse">Contoh: hanya melihat-lihat</button>
+      <button class="btn-ghost" data-ex="toko">Contoh: Tokopedia sampai checkout</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Belajar dari data live</h2>
+    <p class="hint">Sesi yang selesai (30 menit tidak aktif atau diakhiri dari popup ekstensi) disimpan ke
+      <code>data/live_sessions.csv</code> dengan label <code>Revenue</code> = True jika sampai halaman transaksi berhasil.
+      Sesi itu juga memperbarui BounceRates/ExitRates per jenis halaman dan PageValues per halaman.
+      Untuk melatih ulang model dengan data ini: <code>python train_model.py --with-live</code>.</p>
+    <div class="actions" style="margin-bottom:12px"><a class="btn btn-ghost" href="{{ url_for('live_export') }}">Unduh live_sessions.csv</a></div>
+    <div id="pagestats"></div>
+  </div>
+</main>
+
+<footer>Model dilatih dengan dataset UCI Online Shoppers Purchasing Intention. Fitur live adalah pendekatan, lihat README.</footer>
+
+<script>
+const TH = {{ threshold }};
+let selected = null, simResult = null, lastSessions = [];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = p => (p * 100).toFixed(1) + '%';
+const ago = t => { const s = Math.round(Date.now() / 1000 - t); return s < 60 ? s + ' dtk lalu' : Math.round(s / 60) + ' mnt lalu'; };
+const short = u => { try { const x = new URL(u); return x.hostname.replace('www.', '') + decodeURIComponent(x.pathname + x.search).slice(0, 70); } catch { return u; } };
+
+function renderSessions(list) {
+  const el = document.getElementById('sessions');
+  document.getElementById('s-active').textContent = list.filter(s => !s.closed).length;
+  document.getElementById('s-total').textContent = list.length;
+  if (!list.length) return;
+  el.innerHTML = list.map(s => `
+    <div class="sess ${s.session_id === selected ? 'sel' : ''}" data-id="${esc(s.session_id)}">
+      <div><b>${esc(s.site_label)}</b> &middot; ${s.n_pages} halaman ${s.converted ? '<span class="pill good">transaksi</span>' : ''}
+        ${s.closed ? '<span class="pill">selesai</span>' : '<span class="pill live">aktif</span>'}<br>
+        <small>${esc(s.current_page ? s.current_page.label : '')} &middot; ${ago(s.last_seen)}</small></div>
+      <div class="p ${s.prediction ? 'good' : 'bad'}">${pct(s.probability)}<small>${esc(s.prediction_label)}</small></div>
+    </div>`).join('');
+  el.querySelectorAll('.sess').forEach(d => d.onclick = () => { selected = d.dataset.id; simResult = null; refresh(); });
+}
+
+function renderDetail(r, title) {
+  const el = document.getElementById('detail');
+  if (!r) return;
+  const f = r.features, yes = r.prediction === 1, w = Math.min(100, r.probability * 100);
+  el.innerHTML = `
+    <div class="verdict ${yes ? 'yes' : 'no'}">
+      <div class="tag">${esc(title)} &middot; ${esc(r.site_label)} &middot; ${r.n_pages} halaman</div>
+      <h2>${yes ? 'Diprediksi MEMBELI' : 'Diprediksi TIDAK MEMBELI'}</h2>
+      <div>Probabilitas pembelian <b>${pct(r.probability)}</b> (threshold ${TH})${r.converted ? ' &middot; <b>transaksi benar-benar terjadi</b>' : ''}</div>
+      <div class="bar"><div class="fill" style="width:${w}%"></div><div class="th" style="left:${TH * 100}%"><span>threshold ${TH}</span></div></div>
+      <ul class="insights">${r.insights.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </div>
+    <div class="card">
+      <h2>17 fitur yang dikirim ke model</h2>
+      <p class="hint">Sumber kunjungan: ${esc(r.traffic_source)}. Kode OS/Browser/Region/TrafficType adalah pemetaan asumsi ke kode dataset.</p>
+      <table class="feat">${Object.entries(f).map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</table>
+    </div>
+    <div class="card">
+      <h2>Halaman dalam sesi</h2>
+      <table><tr><th>#</th><th>Halaman</th><th>Kategori</th><th>Detik</th><th>Page value</th></tr>
+      ${r.pages.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.label)}</b><br><small class="url">${esc(short(p.url))}</small></td>
+        <td>${esc(p.category)}</td><td>${p.seconds}</td><td>${p.value}</td></tr>`).join('')}</table>
+    </div>`;
+}
+
+async function refresh() {
+  try {
+    const list = await (await fetch('/api/live/sessions')).json();
+    lastSessions = list;
+    if (!selected && list.length && !simResult) selected = list[0].session_id;
+    renderSessions(list);
+    if (simResult) renderDetail(simResult, 'Simulasi');
+    else renderDetail(list.find(s => s.session_id === selected), 'Sesi live');
+  } catch (e) { /* server sedang restart */ }
+}
+
+async function refreshSummary() {
+  try {
+    const s = await (await fetch('/api/live/summary')).json();
+    document.getElementById('s-labelled').textContent = s.labelled_sessions;
+    document.getElementById('s-buyers').textContent = s.labelled_buyers;
+    const rows = s.page_stats;
+    document.getElementById('pagestats').innerHTML = rows.length ? `
+      <table><tr><th>Situs</th><th>Jenis halaman</th><th>Pageviews</th><th>Masuk</th><th>Bounce</th><th>Keluar</th><th>BounceRate</th><th>ExitRate</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.site)}</td><td>${esc(r.label)}</td><td>${r.pageviews}</td><td>${r.entrances}</td><td>${r.bounces}</td>
+        <td>${r.exits}</td><td>${r.bounce_rate}</td><td>${r.exit_rate}</td></tr>`).join('')}</table>`
+      : '<p class="hint">Statistik halaman masih memakai nilai awal (prior). Akan terisi setelah ada sesi yang selesai.</p>';
+  } catch (e) {}
+}
+
+const EX = {
+  browse: `https://www.tokopedia.com/ 10
+https://www.tokopedia.com/search?st=product&q=headphone 45
+https://www.tokopedia.com/tokoaudio/headphone-bluetooth-anc 70
+https://www.tokopedia.com/tokoaudio 20
+https://www.tokopedia.com/gadgetstore/headphone-wireless-bass 50
+https://www.tokopedia.com/help 15`,
+  toko: `https://www.tokopedia.com/ 10
+https://www.tokopedia.com/p/komputer-laptop/laptop 40
+https://www.tokopedia.com/asusrogindonesia/asus-rog-strix-g16 150
+https://www.tokopedia.com/asusrogindonesia/asus-vivobook-14 90 keranjang
+https://www.tokopedia.com/cart 30
+https://www.tokopedia.com/cart/shipment 60`,
+};
+document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { document.getElementById('urls').value = EX[b.dataset.ex]; });
+
+document.getElementById('btn-sim').onclick = async () => {
+  const body = {urls: document.getElementById('urls').value,
+                returning: document.getElementById('returning').checked,
+                referrer: document.getElementById('referrer').value};
+  const res = await fetch('/api/live/simulate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) { alert(data.error); return; }
+  simResult = data; selected = null;
+  renderSessions(lastSessions);
+  renderDetail(simResult, 'Simulasi');
+  document.getElementById('detail').scrollIntoView({behavior: 'smooth'});
+};
+
+refresh(); refreshSummary();
+setInterval(refresh, 3000);
+setInterval(refreshSummary, 10000);
+</script>
+</body>
+</html>

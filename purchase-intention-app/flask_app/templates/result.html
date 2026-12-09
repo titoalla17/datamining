@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hasil Analisis | Asisten Marketing E-Commerce</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header><div class="wrap"><b>Asisten Marketing E-Commerce</b><span>Flask &middot; Random Forest + K-Means &middot; Kelompok 3</span></div></header>
+
+<main>
+  {% set pct = (d.probability_purchase * 100) | round(1) %}
+  {% set th = d.threshold %}
+  <p class="kicker">Hasil analisis</p>
+  <h1>{{ 'Sesi ini diprediksi membeli' if d.prediction else 'Sesi ini diprediksi tidak membeli' }}</h1>
+
+  <div class="box verdict">
+    <div class="row">
+      <div class="num">{{ pct|string|replace('.', ',') }}%</div>
+      <div><div style="font-weight:600">peluang sesi ini berakhir dengan pembelian</div>
+        <div class="sub"><span class="tag {{ 'yes' if d.prediction }}">{{ d.prediction_label }}</span>&nbsp;
+          {{ 'di atas' if d.prediction else 'di bawah' }} ambang keputusan {{ th|string|replace('.', ',') }}</div></div>
+    </div>
+    <div class="meter"><div class="fill {{ 'yes' if d.prediction }}" style="width: {{ pct }}%"></div>
+      <div class="tick" style="left: {{ th * 100 }}%"><span>ambang {{ th|string|replace('.', ',') }}</span></div></div>
+  </div>
+
+  <div class="two" style="margin-bottom:16px">
+    <div class="box">
+      <p class="kicker">Persona (K-Means)</p>
+      <h2 style="margin:2px 0 4px"><span class="swatch" style="background: {{ d.persona.color }}"></span>{{ d.persona.name }}</h2>
+      <div style="font-size:.9rem;color:#344054">{{ d.persona.description }}</div>
+      <div class="facts">Di data training: <b>{{ (d.persona.share * 100)|round(1)|string|replace('.', ',') }}%</b> sesi,
+        konversi <b>{{ (d.persona.conversion * 100)|round(1)|string|replace('.', ',') }}%</b></div>
+    </div>
+    <div class="box">
+      <p class="kicker">Aksi yang disarankan</p>
+      <div style="font-size:.98rem;margin-top:4px">{{ d.recommended_action }}</div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2>Kenapa model menilai begitu?</h2>
+    <div class="key"><i style="background:var(--up);margin-left:0"></i>menaikkan peluang (+)<i style="background:var(--down)"></i>menurunkan peluang (&minus;)</div>
+    <table class="reasons">
+      {% for x in d.top_reasons %}
+      <tr>
+        <td class="f">{{ x.label }} <small>= {{ x.value }}</small></td>
+        <td><div class="axis"><div class="bar {{ 'up' if x.points >= 0 else 'down' }}"
+             style="width: {{ (x.points|abs / scale * 50)|round(1) }}%"></div></div></td>
+        <td class="n">{{ '%+.1f'|format(x.points)|replace('.', ',') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="facts">Angka dalam poin persen, relatif terhadap peluang awal model
+      {{ (d.base_rate * 100)|round(1)|string|replace('.', ',') }}% (tree interpreter pada 700 pohon Random Forest).</p>
+  </div>
+
+  <div class="box">
+    <h2>Isi sesi</h2>
+    <table class="plain">{% for k, v in rows %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+  </div>
+
+  <a href="{{ url_for('home') }}" class="btn">Analisis sesi lain</a>
+</main>
+<footer>Dataset: Online Shoppers Purchasing Intention (UCI). Model dilatih oleh <code>train_model.py</code>.</footer>
+</body>
+</html>

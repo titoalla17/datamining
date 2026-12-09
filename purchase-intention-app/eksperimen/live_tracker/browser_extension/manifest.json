@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Purchase Intention Live Tracker - Kelompok 3",
+  "version": "1.0.0",
+  "description": "Merekam sesi belanja di Shopee/Tokopedia dan meminta prediksi intensi pembelian dari server Flask lokal.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://*.shopee.co.id/*",
+    "https://*.tokopedia.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://*.shopee.co.id/*", "https://*.tokopedia.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Purchase Intention Live Tracker",
+    "default_popup": "popup.html"
+  }
+}
