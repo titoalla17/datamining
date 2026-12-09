@@ -1,10 +1,9 @@
-# Asisten Marketing E-Commerce
+# IntentIQ
 Kelompok 3, Praktikum Penambangan Data
 
-Aplikasi ini membantu tim marketing toko online membaca satu sesi kunjungan: seberapa besar peluang
-pengunjung membeli, pengunjung itu termasuk tipe apa, alasan model menilai begitu, dan aksi apa yang layak
-diambil. Kami memakai dua algoritma machine learning yang dilatih dari dataset Online Shoppers Purchasing
-Intention (UCI, 12.330 sesi):
+IntentIQ membantu tim marketing toko online menilai sesi yang sudah tercatat, membandingkan pola
+kunjungan, dan memprioritaskan audiens dari CSV. Dua model menggunakan dataset historis Online Shoppers
+Purchasing Intention dari UCI (12.330 sesi sebelum deduplikasi).
 
 | Jenis | Algoritma | Tugas di aplikasi |
 |---|---|---|
@@ -16,18 +15,22 @@ precision 0,6494 pada 2.441 sesi data uji.
 
 ## Fitur
 
-Versi Streamlit (aplikasi utama) berbentuk dashboard dengan delapan halaman:
+Streamlit adalah aplikasi utama. Mulai dari contoh dataset atau unggah CSV dari Ringkasan.
 
-| Halaman | Isi |
-|---|---|
-| Ringkasan | KPI utama (jumlah sesi, konversi, PR-AUC, ROC-AUC, recall), konversi & komposisi persona, konversi per bulan, fitur paling berpengaruh |
-| Analisis Sesi | Isi data sesi, hasil langsung muncul: peluang membeli, persona, aksi yang disarankan, alasan prediksi per fitur, dan kurva "bagaimana jika" |
-| Bandingkan Sesi | Bandingkan dua sesi, skor, persona, kontribusi fitur, dan rekomendasi |
-| Prediksi Batch | Unggah CSV, dapatkan peluang, persona, dan aksi untuk setiap baris, lalu unduh hasilnya |
-| Simulasi Strategi | Masukkan biaya promo dan keuntungan per pembeli, aplikasi mencari ambang promo dengan profit terbesar pada data uji |
-| Persona Pengunjung | Profil 5 persona hasil K-Means, tingkat konversinya, peta PCA, dan alasan memilih k = 5 |
-| Uji dengan Data Test | Pilih sesi dari data uji, bandingkan tebakan model dengan label asli, termasuk kasus salah |
-| Performa Model | Metrik, confusion matrix, kurva ROC dan Precision-Recall, feature importance, konversi per bulan |
+| Bagian | Halaman | Tugas |
+|---|---|---|
+| Workspace | Ringkasan | Tinjau data historis dan konversi segmen, mulai analisis atau buka unggahan CSV. |
+| Workspace | Analisis Pengunjung | Tinjau 17 nilai contoh atau masukkan semuanya sendiri. Klik Analisis sesi untuk melihat skor, segmen, aksi, kontribusi fitur dan sensitivitas. |
+| Workspace | Bandingkan Sesi | Pilih atau edit dua profil, jalankan perbandingan, lalu unduh ringkasan. |
+| Workspace | Analisis Audiens | Unduh contoh CSV, unggah file, jalankan analisis, urutkan atau filter sesi, lalu unduh hasil. |
+| Strategi | Segmen Pengunjung | Bandingkan porsi dan konversi historis, buka profil perilaku, saran aksi, peta PCA dan evaluasi K-Means. |
+| Strategi | Simulasi Kampanye | Bandingkan hasil simulasi pada berbagai ambang dengan memasukkan biaya dan keuntungan. |
+| Model | Data Uji | Filter dan periksa contoh prediksi uji, pembelian yang tercatat, serta kontribusi fitur. |
+| Model | Performa Model | Tinjau metrik, confusion matrix, kurva ROC dan Precision–Recall, serta feature importance. |
+
+Nilai manual dimulai kosong. Analisis memakai data historis atau data yang Anda masukkan. Skor Random
+Forest dan segmen K-Means tidak menunjukkan pembelian aktual untuk sesi baru. Lihat
+[sistem desain](../DESIGN.md) dan [laporan redesign](docs/REDESIGN.md).
 
 Versi Flask menyediakan form analisis satu sesi dan REST API (`/api/predict`, `/api/personas`, `/api/health`)
 untuk aplikasi lain.
@@ -42,8 +45,8 @@ untuk aplikasi lain.
 | Riset Mendalam | 17,4% | 22,8% | Puluhan halaman produk, membaca halaman informasi |
 | Siap Checkout | 12,9% | 66,2% | Mengunjungi halaman yang biasanya mendahului transaksi |
 
-K-Means tidak melihat label pembelian. Kami menghitung konversi setelah clustering selesai, dan perbedaannya
-yang jauh (0,5% sampai 66%) menunjukkan persona ini bermakna untuk strategi marketing.
+Tim menghitung porsi dan konversi pada data latih setelah menjalankan K-Means. Label segmen merangkum
+pola perilaku sesi. Label tersebut tidak mengukur niat individu atau demografi.
 
 ## Struktur folder
 ```
@@ -51,7 +54,10 @@ purchase-intention-app/
 ├── online_shoppers_intention.csv   dataset UCI
 ├── core.py                         logika bersama: prediksi, alasan, persona, rekomendasi
 ├── train_model.py                  melatih Random Forest + K-Means, menyimpan artefak
-├── streamlit_app.py                aplikasi utama (Streamlit)
+├── streamlit_app.py                navigasi aplikasi utama
+├── workspace_ui.py, workspace.css  komponen, format dan gaya bersama
+├── session_ui.py, session_compare.py, audience_ui.py
+├── strategy_views.py, model_views.py
 ├── .streamlit/config.toml          tema warna Streamlit
 ├── flask_app/                      form + REST API (Flask)
 │   ├── app.py
@@ -104,14 +110,13 @@ sesi itu di setiap pohon dan mencatat berapa peluang naik atau turun di setiap p
 menjumlahkannya per fitur (metode tree interpreter / Saabas). Peluang awal (15,6%) ditambah semua kontribusi
 sama persis dengan probabilitas akhir model.
 
-**Rekomendasi aksi.** Aplikasi menggabungkan persona dengan tingkat peluang (rendah < 15%, menengah 15% sampai
-di bawah 0,354, tinggi di atas 0,354). Kami menulis 15 aturan ini sendiri berdasarkan profil tiap persona.
-Aturan ini bukan hasil model.
+**Rekomendasi aksi.** Aplikasi menggabungkan persona dengan tingkat skor. Skor rendah berada di bawah
+15%, menengah mulai 15% hingga di bawah 35,4%, dan tinggi mulai 35,4%. Tim menetapkan 15 aturan
+berdasarkan profil tiap persona.
 
 **Simulasi strategi.** Profit = pembeli yang ditarget × keuntungan per pembeli − sesi yang ditarget × biaya
 promo, dihitung untuk setiap ambang 0,02 sampai 0,98 pada data uji. Asumsinya sederhana: promo tidak mengubah
-perilaku pengunjung. Kami memakainya untuk menunjukkan bahwa ambang terbaik bergantung pada biaya bisnis,
-bukan hanya pada metrik model.
+perilaku pengunjung. Hasil membandingkan skenario biaya dan keputusan penargetan pada data uji.
 
 ## Catatan preprocessing
 - Duplikat dihapus (12.330 menjadi 12.205 baris), lalu split stratified 80:20 dengan `random_state=42`.

@@ -1,7 +1,7 @@
-# Deployment & QA — Kelompok 3
+# Deployment dan QA Kelompok 3
 
 ## Scope
-- Keep the existing Random Forest (700 trees, threshold 0.354) and five-cluster K-Means artifacts and all seven original pages. Add an eighth page, Bandingkan Sesi.
+- IntentIQ uses the existing Random Forest (700 trees, threshold 0.354), five-cluster K-Means and eight Streamlit pages. See the [redesign report](REDESIGN.md) for the current workflow and local checks.
 - Deploy Streamlit, not the experimental browser extension or the Flask development server. Flask is a local API demonstration using the same Engine.
 - Validate the same 17 features in all inference interfaces. Use all features in real requests; example defaults are opt-in only. Numeric values must be finite, nonnegative, rates/SpecialDay in [0,1], counts whole, categories known by model metadata. Numeric input has a defensive maximum of 1 billion, not a learned range. Valid domain input can still be outside the training distribution. No silent clipping, training, or fabricated live tracking.
 - CSV supports UTF-8, unique headers, at most 10 MB and 20,000 rows, and no columns reserved for output. Row errors use one-based data-row positions. Do not upload personal data or untrusted spreadsheets. Do not open untrusted extra CSV fields in a spreadsheet application without reviewing them.
@@ -73,13 +73,13 @@ Official instructions: https://docs.streamlit.io/deploy/streamlit-community-clou
 ## Acceptance test / demo plan
 | Step | Expected | Evidence to record |
 |---|---|---|
-| Open Ringkasan from root | Dashboard renders, no traceback | screenshot / log |
-| Analisis Sesi, each existing example | score, predicted label, persona, feature contribution | actual scores |
-| Bandingkan Sesi | two real model scores, delta, two persona/action summaries, contribution chart, CSV | screenshot |
+| Open Ringkasan from root | Historical data renders and both task links open the correct page | screenshot / log |
+| Analisis Pengunjung, submit each existing example | Score, classification, segment and contributions. A new selection clears the previous result. | actual scores |
+| Bandingkan Sesi, submit two profiles | Real model scores, delta, segment/action summaries, contribution chart and CSV | screenshot / file |
 | Edit one comparison numeric input to -1 | validation message, no fabricated prediction | screenshot |
-| Prediksi Batch, download template then upload it | three rows, usable output CSV | file / row count |
+| Analisis Audiens, download template, upload it and click Analisis CSV | Three rows, score filtering and usable output CSV | file / row count |
 | Invalid CSV with missing/duplicate column or bad value | clear validation error, no crash | screenshot |
-| Persona, Simulasi Strategi, Uji Data Test, Performa Model | pages render; limitations explained | screenshot |
+| Segmen Pengunjung, Simulasi Kampanye, Data Uji, Performa Model | Pages render and explain limitations | screenshot |
 | Flask local API | full valid payload 200, incomplete strict payload 400 | curl / pytest |
 | Cloud desktop and mobile | pages load, actions usable | URL, devices |
 

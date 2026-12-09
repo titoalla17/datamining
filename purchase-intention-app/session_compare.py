@@ -1,80 +1,108 @@
-"""Decision-support page: compare two independent, fully specified sessions."""
-from __future__ import annotations
-
+"""Compare two independently scored sessions."""
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-from core import CATEGORICAL, EXAMPLES, FEATURES, LABELS, NUMERIC, fmt_value
+from core import EXAMPLES, FEATURES, LABELS
+from session_ui import render_fields, show_errors
 from validation import InputValidationError
+from workspace_ui import (
+    ACCENT, DOWN, display_table, feature_table, page_header, pct,
+    points, prediction, value_text,
+)
 
 
-def _input_session(engine, key, example_index):
-    names = list(EXAMPLES)
-    example = st.selectbox("Sumber profil", names, index=example_index, key=f"cmp_source_{key}")
-    original = EXAMPLES[example]
-    custom = st.checkbox("Edit fitur sesi", key=f"cmp_edit_{key}")
-    if not custom:
-        return dict(original)
-    data = {}
-    with st.expander("17 fitur sesi", expanded=True):
-        for field in NUMERIC:
-            data[field] = st.text_input(LABELS[field], value=str(original[field]),
-                                        key=f"cmp_{key}_{example}_{field}")
-        for field in CATEGORICAL:
-            options = engine.options[field]
-            data[field] = st.selectbox(LABELS[field], options, index=options.index(str(original[field])),
-                                       key=f"cmp_{key}_{example}_{field}")
-    return data
+def input_profile(engine, key, example_index):
+    st.header(f"Sesi {key}")
+    options = list(EXAMPLES)
+    source_key = f"draft_compare_{key}"
+    example = st.selectbox(f"Profil dasar sesi {key}", options,
+                           index=example_index if source_key not in st.session_state else 0, key=source_key)
+    edited = st.checkbox(f"Edit nilai sesi {key}", key=f"draft_compare_edit_{key}")
+    if edited:
+        st.caption("Editor diisi dari contoh yang dipilih. Ubah nilai yang ingin dibandingkan.")
+        return f"Edit contoh {example}", render_fields(engine, f"compare_{key}_{options.index(example)}", EXAMPLES[example])
+    with st.expander(f"Lihat 17 nilai sesi {key}"):
+        display_table(feature_table(EXAMPLES[example]))
+    return f"Contoh dataset · {example}", EXAMPLES[example]
 
 
 def render_comparison(engine):
-    st.title("Perbandingan Sesi Pengunjung")
-    st.caption("Bandingkan dua profil menggunakan Random Forest dan K-Means yang sama dengan Analisis Sesi.")
-    st.info("Gunakan fitur analytics yang tersedia dan sah untuk kedua sesi. Ini analisis sesi, bukan pelacakan Shopee secara real-time atau bukti sebab-akibat.")
+    page_header("Bandingkan Sesi",
+                "Bandingkan skor, segmen, dan saran marketing dari dua profil. Setiap profil dinilai secara terpisah.")
     left, right = st.columns(2)
     with left:
-        st.subheader("Sesi A")
-        a = _input_session(engine, "a", 1)
+        a = input_profile(engine, "A", 1)
     with right:
-        st.subheader("Sesi B")
-        b = _input_session(engine, "b", 0)
-    try:
-        results = [engine.analyze(a), engine.analyze(b)]
-    except InputValidationError as exc:
-        st.error(str(exc))
+        b = input_profile(engine, "B", 0)
+
+    profiles = (a, b)
+    saved = st.session_state.get("comparison_result")
+    changed = saved is not None and saved[0] != profiles
+    if changed:
+        st.session_state.pop("comparison_result")
+        saved = None
+    if st.button("Bandingkan profil", type="primary", key="compare_sessions"):
+        results = []
+        with st.spinner("Menilai kedua profil…"):
+            for key, (_, data) in zip(("A", "B"), profiles):
+                try:
+                    results.append(engine.analyze(data))
+                except InputValidationError as exc:
+                    st.markdown(f"**Periksa sesi {key}**")
+                    show_errors(exc)
+        if len(results) != 2:
+            return
+        saved = st.session_state["comparison_result"] = (profiles, results)
+    if saved is None:
+        st.info("Profil berubah. Bandingkan kembali untuk memperbarui hasil." if changed else
+                "Pilih dua profil, lalu klik Bandingkan profil.")
         return
-    for col, r in zip((left, right), results):
-        with col:
-            st.metric("Skor peluang membeli", f"{r['probability']:.2%}")
-            st.progress(float(r["probability"]))
-            st.write("**Prediksi:** " + ("Membeli" if r["label"] else "Tidak membeli"))
-            st.write("**Persona:** " + r["persona"]["name"])
-            st.write("**Saran marketing:** " + r["action"])
+
+    _, results = saved
     first, second = results
-    delta = (second["probability"] - first["probability"]) * 100
-    st.metric("Selisih skor B - A", f"{delta:+.2f} pp")
-    st.caption(f"Ambang klasifikasi: {engine.threshold:.2%}. Skor bukan jaminan pembelian; aturan marketing bukan keluaran model yang dilatih.")
-    if abs(delta) < 1e-9:
-        st.write("Kedua sesi memiliki skor yang sama.")
-    else:
-        st.write(f"Sesi {'B' if delta > 0 else 'A'} memiliki skor pembelian lebih tinggi. Prioritas promosi tetap bergantung pada biaya dan konteks bisnis.")
-    st.subheader("Perbandingan fitur dan kontribusi")
+    st.header("Hasil perbandingan")
+    with st.container(key="decision"):
+        columns = st.columns(2)
+        for col, key, (source, _), result in zip(columns, ("A", "B"), profiles, results):
+            with col:
+                st.markdown(f"**Sesi {key}**")
+                st.caption(source)
+                st.metric(f"Skor pembelian sesi {key}", pct(result["probability"], 2))
+                st.write(prediction(result["label"]))
+                st.markdown(f"**Segmen · {result['persona']['name']}**")
+                st.write(result["action"])
+        delta = (second["probability"] - first["probability"]) * 100
+        st.metric("Selisih B terhadap A", points(delta))
+        st.caption(f"Ambang klasifikasi {pct(engine.threshold)}. Selisih skor dinyatakan dalam poin persentase.")
+
+    st.header("Perbandingan fitur dan kontribusi")
+    st.caption("Kontribusi Saabas menunjukkan bagaimana model membentuk kedua skor. "
+               "Selisihnya tidak mengukur efek suatu perubahan terhadap pembelian.")
     explanation = [r["explanation"].set_index("feature")["contribution"] for r in results]
     rows = []
     for field in FEATURES:
-        ca, cb = (float(e.get(field, 0)) * 100 for e in explanation)
-        rows.append({"Fitur": LABELS[field], "Sesi A": fmt_value(field, first["row"][field]),
-                     "Sesi B": fmt_value(field, second["row"][field]),
-                     "Kontribusi A (pp)": ca, "Kontribusi B (pp)": cb,
-                     "Selisih (pp)": cb - ca})
-    table = pd.DataFrame(rows).sort_values("Selisih (pp)", key=lambda s: s.abs(), ascending=False)
-    st.dataframe(table, hide_index=True, width="stretch", column_config={
-        field: st.column_config.NumberColumn(field, format="%+.2f")
-        for field in ["Kontribusi A (pp)", "Kontribusi B (pp)", "Selisih (pp)"]})
-    st.bar_chart(table.set_index("Fitur")[["Kontribusi A (pp)", "Kontribusi B (pp)"]], horizontal=True, stack=False)
-    st.caption("Kontribusi adalah dekomposisi prediksi Saabas, bukan estimasi efek perubahan fitur terhadap pembelian.")
-    # A safe, fixed-column report; no identifiers or raw user-supplied text.
-    report = pd.DataFrame([{"Sesi": key, "Probabilitas": r["probability"], "Prediksi": r["label"],
-                            "Persona": r["persona"]["name"], "Aksi": r["action"]} for key, r in zip(("A", "B"), results)])
-    st.download_button("Unduh ringkasan perbandingan", report.to_csv(index=False).encode("utf-8"),
-                       "perbandingan_sesi.csv", "text/csv")
+        ca, cb = (float(e.loc[field]) * 100 for e in explanation)
+        rows.append({"Fitur": LABELS[field], "Nilai A": value_text(field, first["row"][field]),
+                     "Nilai B": value_text(field, second["row"][field]), "Sesi A": ca, "Sesi B": cb,
+                     "Selisih": cb - ca})
+    table = pd.DataFrame(rows).sort_values("Selisih", key=lambda s: s.abs(), ascending=False)
+    top = table.head(6).melt(id_vars="Fitur", value_vars=["Sesi A", "Sesi B"], var_name="Sesi", value_name="Poin")
+    chart = alt.Chart(top).mark_bar().encode(
+        y=alt.Y("Fitur:N", title=None, sort=table.head(6)["Fitur"].tolist()),
+        yOffset="Sesi:N", x=alt.X("Poin:Q", title="Kontribusi (poin persentase)"),
+        color=alt.Color("Sesi:N", scale=alt.Scale(domain=["Sesi A", "Sesi B"], range=[ACCENT, DOWN]),
+                        legend=alt.Legend(orient="top", title=None)),
+        tooltip=["Fitur", "Sesi", alt.Tooltip("Poin:Q", format="+.2f")],
+    ).properties(height=240)
+    st.altair_chart(chart, width="stretch", theme=None)
+    display_table(table.assign(**{
+        name: table[name].map(points) for name in ("Sesi A", "Sesi B", "Selisih")
+    }).rename(columns={"Sesi A": "Kontribusi A", "Sesi B": "Kontribusi B", "Selisih": "Selisih B − A"}))
+    report = pd.DataFrame([
+        {"Sesi": key, "Probabilitas": r["probability"], "Prediksi": r["label"],
+         "Persona": r["persona"]["name"], "Aksi": r["action"], "Sumber": source}
+        for key, (source, _), r in zip(("A", "B"), profiles, results)
+    ])
+    st.download_button("Unduh ringkasan perbandingan", report.to_csv(index=False), "perbandingan_sesi.csv",
+                       "text/csv", on_click="ignore")
