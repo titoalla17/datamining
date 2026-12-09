@@ -153,4 +153,3 @@ The companion checks covered UI hierarchy, natural copy, contrast, keyboard oper
 Review the local diff and the JUnit evidence, then make a local commit. For an external release, the owner must authorize publication, complete the existing privacy review, run CI on the reviewed branch and record a cloud smoke test. See [Deployment and QA](DEPLOYMENT_QA.md) for the existing procedure. The redesign is local and uncommitted.
 
 The browser checks used one desktop Chromium build. Verify the same paths with touch and on-screen keyboard behavior on a physical phone before release. For a manual pass, open the local app in responsive mode at the widths above, tab from the sidebar to each page action, run example and manual analysis, compare two profiles, upload the template, and open the model charts. Repeat at 200% zoom and check that focus, input controls, results and downloads remain reachable. Table-level horizontal scrolling is intentional.
-
