@@ -16,12 +16,13 @@ precision 0,6494 pada 2.441 sesi data uji.
 
 ## Fitur
 
-Versi Streamlit (aplikasi utama) berbentuk dashboard dengan tujuh halaman:
+Versi Streamlit (aplikasi utama) berbentuk dashboard dengan delapan halaman:
 
 | Halaman | Isi |
 |---|---|
 | Ringkasan | KPI utama (jumlah sesi, konversi, PR-AUC, ROC-AUC, recall), konversi & komposisi persona, konversi per bulan, fitur paling berpengaruh |
 | Analisis Sesi | Isi data sesi, hasil langsung muncul: peluang membeli, persona, aksi yang disarankan, alasan prediksi per fitur, dan kurva "bagaimana jika" |
+| Bandingkan Sesi | Bandingkan dua sesi, skor, persona, kontribusi fitur, dan rekomendasi |
 | Prediksi Batch | Unggah CSV, dapatkan peluang, persona, dan aksi untuk setiap baris, lalu unduh hasilnya |
 | Simulasi Strategi | Masukkan biaya promo dan keuntungan per pembeli, aplikasi mencari ambang promo dengan profit terbesar pada data uji |
 | Persona Pengunjung | Profil 5 persona hasil K-Means, tingkat konversinya, peta PCA, dan alasan memilih k = 5 |
@@ -66,41 +67,35 @@ purchase-intention-app/
 └── requirements.txt
 ```
 
-## Menjalankan
+## Menjalankan dan deployment
 
-Buka terminal di folder `purchase-intention-app`, lalu aktifkan virtual environment:
-```
-..\.venv\Scripts\activate
-pip install -r requirements.txt
-```
+Dari **root repository** (Python 3.12):
 
-Folder `model/` sudah berisi model siap pakai. Kalau ingin melatih ulang (sekitar 30 detik, hasilnya sama
-karena `random_state=42`):
-```
-python train_model.py
-```
-
-Streamlit:
-```
-streamlit run streamlit_app.py
-```
-Buka http://localhost:8501.
-
-Flask:
-```
-cd flask_app
-python app.py
-```
-Buka http://127.0.0.1:5000. Contoh memanggil API dari PowerShell:
-```
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5000/api/predict -ContentType "application/json" `
-  -Body '{"PageValues": 12.5, "ProductRelated": 30, "ExitRates": 0.02, "Month": "Nov"}'
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m pip install -r purchase-intention-app/requirements-dev.txt
+python -m pip check
+python purchase-intention-app/scripts/preflight.py
+python -m pytest purchase-intention-app/tests -v
+python -m streamlit run purchase-intention-app/streamlit_app.py
 ```
 
-## Membuat link publik (bisa dibuka dari HP)
-1. Unggah folder `purchase-intention-app` ke repository GitHub.
-2. Buka https://share.streamlit.io, pilih **Create app**, pilih repo dan file `streamlit_app.py`.
-3. Klik **Deploy**.
+Streamlit: http://localhost:8501. Flask lokal (opsional):
+
+```bash
+python purchase-intention-app/flask_app/app.py
+```
+
+`POST /api/predict` sekarang mewajibkan seluruh 17 fitur yang valid. Untuk demonstrasi
+saja, `POST /api/predict?example_defaults=1` mengizinkan nilai default dan mengembalikan
+`defaulted_fields`. Lihat [panduan deployment](docs/DEPLOYMENT_QA.md) untuk request lengkap,
+CI, cloud, verifikasi release, batas penggunaan, dan skenario demo. Artefak model UTS tidak
+perlu dilatih ulang; hanya load joblib dari repository tim yang dipercaya.
+
+Untuk deployment Community Cloud, pilih entrypoint `purchase-intention-app/streamlit_app.py`,
+branch yang sudah direview, dan Python 3.12. Link publik hanya dibagikan setelah lulus gate
+QA, pemeriksaan privasi, dan smoke test. Flask dev server tidak untuk hosting publik.
 
 ## Cara kerja beberapa fitur
 

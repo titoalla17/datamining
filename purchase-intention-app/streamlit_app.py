@@ -8,7 +8,9 @@ Keduanya dilatih dari dataset Online Shoppers Purchasing Intention (UCI) oleh tr
 Jalankan dari folder proyek:
     streamlit run streamlit_app.py
 """
+import csv
 import io
+from pathlib import Path
 
 import altair as alt
 import numpy as np
@@ -16,6 +18,11 @@ import pandas as pd
 import streamlit as st
 
 from core import CATEGORICAL, DEFAULT_EXAMPLE, EXAMPLES, FEATURES, LABELS, Engine, fmt_value
+from session_compare import render_comparison
+from validation import InputValidationError, MAX_ROWS
+
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_DIR = BASE_DIR / "model"
 
 st.set_page_config(page_title="Asisten Marketing E-Commerce", layout="wide")
 
@@ -108,14 +115,14 @@ def get_engine():
 
 @st.cache_data
 def load_dataset():
-    df = pd.read_csv("online_shoppers_intention.csv").drop_duplicates()
+    df = pd.read_csv(BASE_DIR / "online_shoppers_intention.csv").drop_duplicates()
     df["Revenue"] = df["Revenue"].astype(int)
     return df
 
 
 @st.cache_data
 def load_test():
-    t = pd.read_csv("model/test_predictions.csv")
+    t = pd.read_csv(MODEL_DIR / "test_predictions.csv")
     for c in CATEGORICAL:
         t[c] = t[c].astype(str)
     return t
@@ -123,7 +130,7 @@ def load_test():
 
 @st.cache_data
 def load_persona_map():
-    return pd.read_csv("model/persona_map.csv")
+    return pd.read_csv(MODEL_DIR / "persona_map.csv")
 
 
 E = get_engine()
@@ -330,6 +337,7 @@ def page_overview():
 # ================================================================== analisis sesi
 def page_session():
     page_head("Prediksi · Persona · Aksi", "Analisis Sesi")
+    st.caption("Gunakan data analytics yang tersedia saat analisis. Model bukan pelacakan real-time Shopee/Tokopedia dan skor bukan jaminan pembelian.")
 
     # Streamlit menghapus state widget saat pindah halaman, jadi nilai form disimpan terpisah
     if "saved" not in st.session_state:
@@ -379,7 +387,11 @@ def page_session():
 
     data = {f: st.session_state[f] for f in FEATURES}
     st.session_state["saved"] = dict(data)
-    r = E.analyze(data)
+    try:
+        r = E.analyze(data)
+    except InputValidationError as exc:
+        st.error(str(exc))
+        return
     with right:
         session_kpis(r["probability"], r["label"], r["persona"])
         st.html(f'<div class="action"><div class="lab">Aksi disarankan</div><div class="txt">{r["action"]}</div></div>')
@@ -428,9 +440,16 @@ def page_batch():
         st.info("Unggah file CSV untuk memulai — misalnya `online_shoppers_intention.csv`.", icon=":material/upload:")
         return
     try:
-        raw = pd.read_csv(file)
-    except Exception as e:  # noqa: BLE001
-        st.error(f"File tidak bisa dibaca sebagai CSV: {e}")
+        if file.size > 10 * 1024 * 1024:
+            raise InputValidationError("Ukuran CSV maksimum 10 MB.")
+        # Check before pandas disambiguates duplicate headers automatically.
+        header = next(csv.reader(io.StringIO(file.getvalue().decode("utf-8-sig"))), [])
+        if len(set(header)) != len(header):
+            raise InputValidationError("Nama kolom CSV duplikat.")
+        file.seek(0)
+        raw = pd.read_csv(file, nrows=MAX_ROWS + 1)
+    except (ValueError, TypeError, UnicodeError, csv.Error) as exc:
+        st.error(f"CSV tidak valid: {exc}")
         return
     missing = [c for c in FEATURES if c not in raw.columns]
     if missing:
@@ -441,8 +460,8 @@ def page_batch():
         return
     try:
         out = E.batch(raw)
-    except (ValueError, TypeError) as e:
-        st.error(f"Ada nilai non-angka di kolom numerik. Detail: {e}")
+    except InputValidationError as exc:
+        st.error(str(exc))
         return
 
     n, buy = len(out), int((out["Prediksi"] == "Membeli").sum())
@@ -759,12 +778,17 @@ def page_model():
             .properties(height=250), width="stretch")
 
 
+def page_comparison():
+    render_comparison(E)
+
+
 # ------------------------------------------------------------------ navigasi
 pages = {
     "": [st.Page(page_overview, title="Ringkasan", url_path="ringkasan", icon=":material/dashboard:",
                  default=True)],
     "Gunakan": [
         st.Page(page_session, title="Analisis Sesi", url_path="analisis", icon=":material/person_search:"),
+        st.Page(page_comparison, title="Bandingkan Sesi", url_path="bandingkan"),
         st.Page(page_batch, title="Prediksi Batch", url_path="batch", icon=":material/table_view:"),
         st.Page(page_strategy, title="Simulasi Strategi", url_path="strategi", icon=":material/trending_up:"),
     ],

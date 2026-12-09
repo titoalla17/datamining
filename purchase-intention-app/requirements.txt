@@ -1,7 +1,8 @@
+# Keep the original serialized model's scikit-learn version.
 scikit-learn==1.9.1
-numpy
-pandas>=2.2
-joblib
-flask>=3.0
-streamlit>=1.50
-altair>=5
+numpy>=1.26,<3
+pandas>=2.2,<3
+joblib>=1.4,<2
+flask>=3,<4
+streamlit==1.68.0
+altair==5.5.0

@@ -15,6 +15,8 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from validation import InputValidationError, check_batch_columns, validate_frame
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(BASE_DIR, "model")
 
@@ -149,12 +151,7 @@ class Engine:
     # ---------- input
     def frame(self, data) -> pd.DataFrame:
         """Ubah dict / DataFrame mentah menjadi DataFrame bertipe benar."""
-        df = pd.DataFrame([data]) if isinstance(data, dict) else data.copy()
-        for c in NUMERIC:
-            df[c] = pd.to_numeric(df[c], errors="raise").astype(float)
-        for c in CATEGORICAL:
-            df[c] = df[c].astype(str)
-        return df[FEATURES]
+        return validate_frame(data, numeric=NUMERIC, categorical=CATEGORICAL, options=self.options)
 
     # ---------- supervised
     def proba(self, df: pd.DataFrame) -> np.ndarray:
@@ -218,6 +215,8 @@ class Engine:
 
     def analyze(self, data) -> dict:
         df = self.frame(data)
+        if len(df) != 1:
+            raise InputValidationError("Analisis sesi hanya menerima satu baris; gunakan prediksi batch.")
         p = float(self.proba(df)[0])
         per = self.persona(df)
         exp = self.explain(df)
@@ -233,11 +232,12 @@ class Engine:
         }
 
     def batch(self, df_raw: pd.DataFrame) -> pd.DataFrame:
+        check_batch_columns(df_raw)
         df = self.frame(df_raw)
         p = self.proba(df)
         pid = self.persona_id(df)
         out = df_raw.copy()
-        out.insert(0, "Probabilitas", p.round(4))
+        out.insert(0, "Probabilitas", p)
         out.insert(1, "Prediksi", np.where(p >= self.threshold, "Membeli", "Tidak membeli"))
         names = [self.personas[int(i)]["name"] for i in pid]
         out.insert(2, "Persona", names)

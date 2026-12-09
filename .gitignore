@@ -1,0 +1,15 @@
+
+# Local environments, caches and generated QA results
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+qa-results.xml
+.DS_Store
+.env
+.streamlit/secrets.toml
+# Experimental browsing data must never be committed again
+purchase-intention-app/eksperimen/live_tracker/data/live_sessions.*
+purchase-intention-app/eksperimen/live_tracker/data/page_stats.json
